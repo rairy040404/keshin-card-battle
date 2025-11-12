@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>化身カードバトル - P2P（スマホ対応）</title>
+<style>
+  :root{
+    --bg:#0f1226; --panel:#151836; --panel2:#1b1f45; --acc:#6fd3ff; --acc2:#a78bfa; --text:#e9ecff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; background:radial-gradient(1200px 600px at 80% -40%,#1f2460 0%, transparent 60%), linear-gradient(#0c0f22,#090b1a); color:var(--text)}
+  .wrap{max-width:980px; margin:0 auto; padding:16px; padding-bottom:24vh}
+  h1{font-size:clamp(18px,4vw,24px); margin:8px 0}
+  h2{font-size:clamp(15px,3.6vw,18px); margin:12px 0}
+  .grid{display:grid; grid-template-columns: 1fr 360px; gap:16px}
+  @media (max-width:900px){ .grid{grid-template-columns:1fr; gap:12px} }
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid #2a2e64; border-radius:16px; padding:14px; box-shadow:0 8px 24px rgba(20,24,64,.45)}
+  .row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+  .btn{appearance:none; border:none; background:linear-gradient(180deg,#4f46e5,#3730a3); color:white; padding:12px 16px; border-radius:14px; cursor:pointer; font-weight:700; box-shadow:0 4px 12px rgba(79,70,229,.35); touch-action:manipulation}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .btn2{appearance:none; border:1px solid #2a2e64; background:#0e1130; color:#e9ecff; padding:10px 12px; border-radius:12px; font-weight:600}
+  textarea, input{width:100%; background:#0e1130; border:1px solid #2a2e64; color:#e9ecff; border-radius:12px; padding:12px; font-family:ui-monospace,Consolas,monospace; font-size:14px}
+  .pill{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; border:1px solid #2a2e64; background:#0e1130; font-size:12px; opacity:.95}
+  .log{height:160px; overflow:auto; font-size:13px; white-space:pre-wrap; background:#0e1130; border:1px solid #2a2e64; border-radius:12px; padding:10px}
+  .boards{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  @media (max-width:700px){ .boards{grid-template-columns:1fr} }
+  .hpbar{height:16px; background:#1c1f3f; border:1px solid #2a2e64; border-radius:999px; overflow:hidden}
+  .hpfill{height:100%; background:linear-gradient(90deg,#22c55e,#84cc16); transition:width .25s}
+  .hand{display:flex; gap:10px; flex-wrap:wrap}
+  .cardui{width:min(44vw,150px); min-height:164px; border-radius:14px; padding:10px; border:1px solid #2a2e64; background:linear-gradient(160deg,#1a1f4a 0%, #12163a 100%); position:relative; box-shadow:0 10px 22px rgba(10,14,50,.35)}
+  .cardui h3{margin:0 0 6px; font-size:14px}
+  .ctype{font-size:11px; opacity:.8}
+  .cdesc{font-size:12px; opacity:.9}
+  .cnum{position:absolute; right:8px; top:8px; font-weight:800; opacity:.8}
+  .you{outline:2px solid var(--acc)}
+  .op{outline:2px dashed #5b5f95}
+  .badge{font-size:11px; background:#0e1130; border:1px solid #2a2e64; padding:4px 6px; border-radius:8px}
+  .turn{color:#6fd3ff}
+  .me{color:#a7f3d0}
+  .enemy{color:#fca5a5}
+  .small{font-size:12px; opacity:.85}
+  .toolbar{position:fixed; left:0; right:0; bottom:0; padding:10px 12px; background:linear-gradient(180deg, rgba(9,11,26,.0), rgba(9,11,26,.8) 30%); backdrop-filter: blur(6px)}
+  .toolbar .inner{max-width:980px; margin:0 auto; display:flex; gap:10px; flex-wrap:wrap}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🜂 化身カードバトル（P2P・ブラウザ／スマホ最適化）</h1>
+    <p class="small">サーバー不要のP2P。<b>手動シグナリング</b>で友達と接続（文字列をコピペ or 共有）。スマホはHTTPS配信が必要です（<b>GitHub Pages</b>など後述）。</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1) 接続</h2>
+        <div class="row">
+          <button id="btnHost" class="btn">ホスト（先攻）</button>
+          <button id="btnJoin" class="btn">ゲスト（後攻）</button>
+          <span class="pill">状態: <span id="status">未接続</span></span>
+        </div>
+
+        <div id="hostPanel" style="display:none; margin-top:10px">
+          <p class="small">「<b>オファー生成</b>」→出た文字列を相手へ共有。相手から<b>アンサー</b>をもらったら貼って「<b>アンサー設定</b>」。</p>
+          <div class="row">
+            <button id="btnCreateOffer" class="btn">オファー生成</button>
+            <button id="btnCopyOffer" class="btn2">コピー</button>
+            <button id="btnShareOffer" class="btn2">共有</button>
+          </div>
+          <textarea id="offerOut" rows="4" placeholder="ここにオファーが出ます"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button id="btnPasteAnswer" class="btn2">貼り付け</button>
+            <button id="btnSetAnswer" class="btn" disabled>アンサー設定</button>
+          </div>
+          <textarea id="answerIn" rows="4" placeholder="相手からもらったアンサーを貼る"></textarea>
+        </div>
+
+        <div id="joinPanel" style="display:none; margin-top:10px">
+          <p class="small">ホストから<b>オファー</b>を受け取り貼る→「<b>オファー設定</b>」。その後「<b>アンサー生成</b>」→出た文字列をホストへ。</p>
+          <div class="row">
+            <button id="btnPasteOffer" class="btn2">貼り付け</button>
+            <button id="btnSetOffer" class="btn">オファー設定</button>
+          </div>
+          <textarea id="offerIn" rows="4" placeholder="ホストのオファーを貼る"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button id="btnCreateAnswer" class="btn" disabled>アンサー生成</button>
+            <button id="btnCopyAnswer" class="btn2">コピー</button>
+            <button id="btnShareAnswer" class="btn2">共有</button>
+          </div>
+          <textarea id="answerOut" rows="4" placeholder="ここにアンサーが出ます"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2) チャット（動作確認）</h2>
+        <div class="row">
+          <input id="chatInput" inputmode="text" placeholder="接続後に送信できるよ" />
+          <button id="btnSendChat" class="btn" disabled>送信</button>
+        </div>
+        <div id="chatLog" class="log" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>3) バトル</h2>
+      <div class="boards">
+        <div>
+          <h3>あなた <span class="badge me">先攻＝ホスト / 後攻＝ゲスト</span></h3>
+          <div class="hpbar" role="progressbar" aria-label="あなたのHP"><div id="hpYou" class="hpfill" style="width:100%"></div></div>
+          <div class="row small" style="margin:6px 0 10px">
+            <span>HP: <span id="hpYouNum">20</span></span>
+            <span>手札: <span id="handYouNum">0</span></span>
+            <span>効果: <span id="buffYou">なし</span></span>
+          </div>
+          <div id="handYou" class="hand"></div>
+        </div>
+        <div>
+          <h3>相手 <span class="badge enemy">オンラインの友達</span></h3>
+          <div class="hpbar" role="progressbar" aria-label="相手のHP"><div id="hpOp" class="hpfill" style="width:100%"></div></div>
+          <div class="row small" style="margin:6px 0 10px">
+            <span>HP: <span id="hpOpNum">20</span></span>
+            <span>手札: <span id="handOpNum">0</span></span>
+            <span>効果: <span id="buffOp">なし</span></span>
+          </div>
+          <div id="handOp" class="hand"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <span class="pill">ターン: <b class="turn" id="turnText">—</b></span>
+        <button id="btnEndTurn" class="btn" disabled>ターン終了</button>
+        <button id="btnReset" class="btn" style="margin-left:auto">初期化</button>
+      </div>
+      <div id="sysLog" class="log" style="margin-top:10px" aria-live="polite"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>スマホで遊ぶための配信方法（HTTPS）</h2>
+      <ol class="small">
+        <li><b>GitHub Pages（推奨）</b>：GitHubで新規リポ→このHTMLを <code>index.html</code> として追加→Settings → Pages → Deploy。URL（https://ユーザー名.github.io/リポ名/）を友達に共有。</li>
+        <li><b>Netlify / Vercel</b>：ログイン→新規サイト→このファイルをデプロイ。1分でHTTPS。</li>
+        <li><b>PCローカルでテスト</b>：<code>http://localhost</code> ならOK。VS Codeの“Live Server”などを使う。</li>
+      </ol>
+      <p class="small">※ iPhone/Safari は <b>ファイル直開き(file://)</b>だとWebRTCが動かないことがあるので、必ずHTTPSかlocalhostで。</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="inner">
+      <button id="quickHost" class="btn">ホスト開始</button>
+      <button id="quickJoin" class="btn">ゲスト参加</button>
+      <span class="pill">接続が不安定？→ もう一度オファー/アンサー交換でOK</span>
+    </div>
+  </div>
+
+<script>
+(()=>{
+  // ====== P2P（WebRTC DataChannel / 手動シグナリング） ======
+  let pc, dc, isHost=false, connected=false;
+  const statusEl = id('status');
+  const chatLog = id('chatLog');
+  const sysLog = id('sysLog');
+  function id(x){return document.getElementById(x)}
+  function logChat(s){ chatLog.textContent += s + "
+"; chatLog.scrollTop=chatLog.scrollHeight }
+  function logSys(s){ sysLog.textContent += s + "
+"; sysLog.scrollTop=sysLog.scrollHeight }
+
+  const rtcConfig = { iceServers: [
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:global.stun.twilio.com:3478'}
+  ]};
+
+  function setStatus(s){ statusEl.textContent=s }
+  function enable(el, b){ if(!el) return; el.disabled=!b }
+
+  function makePC(){
+    pc = new RTCPeerConnection(rtcConfig);
+    pc.oniceconnectionstatechange = ()=> setStatus(pc.iceConnectionState);
+    pc.onconnectionstatechange = ()=> setStatus(pc.connectionState);
+    pc.onicecandidate = async (e)=>{
+      if(!e.candidate){ // gathered all
+        if(isHost) id('offerOut').value = btoa(JSON.stringify(pc.localDescription));
+        else id('answerOut').value = btoa(JSON.stringify(pc.localDescription));
+      }
+    };
+    pc.ondatachannel = (ev)=>{ dc = ev.channel; bindDC(); };
+  }
+
+  function bindDC(){
+    dc.onopen = ()=>{ connected=true; setStatus('connected'); enable(id('btnSendChat'),true); enable(id('btnEndTurn'), true); initGameAfterConnect(); };
+    dc.onclose= ()=>{ connected=false; setStatus('closed'); };
+    dc.onmessage = (e)=> handleMessage(JSON.parse(e.data));
+  }
+
+  // 大きいタップターゲットのクイックボタン
+  id('quickHost').onclick = ()=> id('btnHost').click();
+  id('quickJoin').onclick = ()=> id('btnJoin').click();
+
+  id('btnHost').onclick = ()=>{
+    isHost=true; id('hostPanel').style.display='block'; id('joinPanel').style.display='none';
+    makePC();
+    dc = pc.createDataChannel('game');
+    bindDC();
+  };
+  id('btnJoin').onclick = ()=>{
+    isHost=false; id('joinPanel').style.display='block'; id('hostPanel').style.display='none';
+    makePC();
+  };
+
+  id('btnCreateOffer').onclick = async ()=>{
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    enable(id('btnSetAnswer'), true);
+    setStatus('offer created');
+  };
+  id('btnSetOffer').onclick = async ()=>{
+    const txt = id('offerIn').value.trim(); if(!txt) return;
+    const offer = JSON.parse(atob(txt));
+    await pc.setRemoteDescription(offer);
+    const ans = await pc.createAnswer();
+    await pc.setLocalDescription(ans);
+    enable(id('btnCreateAnswer'), true);
+    setStatus('answer created');
+  };
+  id('btnCreateAnswer').onclick = ()=>{ /* ICE gathering後に自動で出力 */ };
+  id('btnSetAnswer').onclick = async ()=>{
+    const txt = id('answerIn').value.trim(); if(!txt) return;
+    const ans = JSON.parse(atob(txt));
+    await pc.setRemoteDescription(ans);
+    setStatus('connected? (gathering)');
+  };
+
+  // クリップボードと共有（スマホ向け）
+  async function writeClip(text){ try{ await navigator.clipboard.writeText(text); toast('コピーしたよ'); }catch(e){ toast('コピー失敗… 長押しで選択してね'); } }
+  async function readClip(){ try{ return await navigator.clipboard.readText(); }catch(e){ toast('貼り付け失敗… 手動でペーストしてね'); return '' } }
+  function webShare(text){ if(navigator.share){ navigator.share({text}).catch(()=>{}); } else { toast('共有非対応。コピペして送ってね'); } }
+  function toast(msg){ logSys('🔔 '+msg) }
+
+  id('btnCopyOffer').onclick = ()=> writeClip(id('offerOut').value);
+  id('btnCopyAnswer').onclick = ()=> writeClip(id('answerOut').value);
+  id('btnPasteOffer').onclick = async ()=>{ const t=await readClip(); if(t) id('offerIn').value=t };
+  id('btnPasteAnswer').onclick = async ()=>{ const t=await readClip(); if(t) id('answerIn').value=t };
+  id('btnShareOffer').onclick = ()=> webShare(id('offerOut').value);
+  id('btnShareAnswer').onclick = ()=> webShare(id('answerOut').value);
+
+  id('btnSendChat').onclick = ()=>{
+    const v = id('chatInput').value.trim(); if(!v||!connected) return;
+    dc.send(JSON.stringify({t:'chat', m:v}));
+    logChat('あなた: '+v);
+    id('chatInput').value='';
+  };
+
+  // ====== ゲームロジック ======
+  const MAX_HP=20, MAX_HAND=5;
+  const State = { // ホストが権威
+    you: {hp:MAX_HP, hand:[], buff:{shield:0, reflect:false}, skip:false},
+    op: {hp:MAX_HP, hand:[], buff:{shield:0, reflect:false}, skip:false},
+    deckSeed: Math.floor(Math.random()*1e9),
+    turn: 'you',
+    started:false
+  };
+
+  const CARD_POOL = [
+    {id:'A3', name:'斬撃', type:'攻撃', val:3, desc:'相手に3ダメージ'},
+    {id:'A5', name:'突き', type:'攻撃', val:5, desc:'相手に5ダメージ'},
+    {id:'D3', name:'防壁', type:'防御', val:3, desc:'次の被ダメを3軽減'},
+    {id:'H4', name:'回復', type:'回復', val:4, desc:'自分を4回復（最大20）'},
+    {id:'REF', name:'跳ね返し', type:'反射', val:0, desc:'次の攻撃を反射'},
+    {id:'STEAL', name:'盗み', type:'妨害', val:0, desc:'相手の手札を1枚奪う'},
+    {id:'A8S2', name:'雷撃', type:'攻撃', val:8, desc:'相手8ダメージ・自傷2'},
+    {id:'SEAL', name:'封印', type:'妨害', val:0, desc:'相手の次ターンをスキップ'}
+  ];
+
+  function mulberry32(a){return function(){var t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15, t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
+  function shuffle(arr, rng){ for(let i=arr.length-1;i>0;i--){ const j = Math.floor(rng()* (i+1)); [arr[i],arr[j]]=[arr[j],arr[i]] } }
+  function makeDeck(seed){ const rng=mulberry32(seed); const deck=[]; for(let i=0;i<6;i++){deck.push('A3')} for(let i=0;i<5;i++){deck.push('A5')} for(let i=0;i<4;i++){deck.push('D3')} for(let i=0;i<4;i++){deck.push('H4')} for(let i=0;i<3;i++){deck.push('REF')} for(let i=0;i<3;i++){deck.push('STEAL')} for(let i=0;i<2;i++){deck.push('A8S2')} for(let i=0;i<2;i++){deck.push('SEAL')} shuffle(deck,rng); return deck }
+
+  let deckYou=[], deckOp=[];
+
+  function gameInitHost(){
+    const rng = mulberry32(State.deckSeed);
+    deckYou = makeDeck(Math.floor(rng()*1e9));
+    deckOp  = makeDeck(Math.floor(rng()*1e9));
+    State.you.hp=MAX_HP; State.op.hp=MAX_HP;
+    State.you.hand=[]; State.op.hand=[];
+    State.you.buff={shield:0,reflect:false}; State.op.buff={shield:0,reflect:false};
+    State.you.skip=false; State.op.skip=false;
+    State.turn='you'; State.started=true;
+    for(let i=0;i<3;i++){ drawCard('you'); drawCard('op'); }
+    broadcastState();
+    render();
+    logSys('ゲーム開始。ホストが先攻。');
+  }
+
+  function initGameAfterConnect(){
+    if(isHost){
+      send({t:'seed', seed:State.deckSeed});
+      setTimeout(()=> gameInitHost(),200);
+    }
+  }
+
+  function send(obj){ if(connected) dc.send(JSON.stringify(obj)) }
+  function broadcastState(){ if(!isHost) return; send({t:'state', s:serializeState()}); }
+
+  function serializeState(){
+    return {
+      you:State.you, op:State.op, turn:State.turn, started:State.started,
+      youHandCount: State.you.hand.length,
+      opHandPublic: State.op.hand.map(_=>({id:'???'}))
+    };
+  }
+
+  function drawCard(who){
+    const deck = (who==='you'?deckYou:deckOp);
+    const hand = (who==='you'?State.you.hand:State.op.hand);
+    if(hand.length>=MAX_HAND) return;
+    const cid = deck.pop(); if(!cid) return;
+    hand.push(cid);
+  }
+  function cardInfo(cid){ return CARD_POOL.find(c=>c.id===cid) }
+
+  function applyCard(user, target, cid){
+    const A = (user==='you')?State.you:State.op;
+    const B = (target==='you')?State.you:State.op;
+    switch(cid){
+      case 'A3': doAttack(user, target, 3); break;
+      case 'A5': doAttack(user, target, 5); break;
+      case 'D3': A.buff.shield = Math.min(10, A.buff.shield + 3); logSys(lbl(user)+'は防壁+3'); break;
+      case 'H4': A.hp = Math.min(MAX_HP, A.hp + 4); logSys(lbl(user)+'は4回復'); break;
+      case 'REF': A.buff.reflect = true; logSys(lbl(user)+'は反射を構えた'); break;
+      case 'STEAL': doSteal(user, target); break;
+      case 'A8S2': doAttack(user, target, 8); A.hp = Math.max(0, A.hp-2); logSys(lbl(user)+'は雷撃の反動で2ダメ'); break;
+      case 'SEAL': ((target==='you')?State.you:State.op).skip=true; logSys(lbl(target)+'は次ターンスキップ'); break;
+    }
+  }
+
+  function lbl(side){ return side==='you' ? 'あなた' : '相手' }
+
+  function resolveDamage(defender, dmg){
+    const D = (defender==='you')?State.you:State.op;
+    let blocked = Math.min(D.buff.shield, dmg);
+    let rest = Math.max(0, dmg - blocked);
+    if(blocked>0) logSys(lbl(defender)+'の防壁-'+blocked);
+    D.buff.shield = Math.max(0, D.buff.shield - blocked);
+    D.hp = Math.max(0, D.hp - rest);
+  }
+
+  function doAttack(attacker, defender, dmg){
+    const A = (defender==='you')?State.you:State.op;
+    if(A.buff.reflect){
+      logSys(lbl(defender)+'は反射！攻撃が跳ね返る');
+      A.buff.reflect=false;
+      resolveDamage(attacker, dmg);
+    }else{
+      resolveDamage(defender, dmg);
+    }
+  }
+  function doSteal(attacker, defender){
+    const from = (defender==='you')?State.you:State.op;
+    const to   = (attacker==='you')?State.you:State.op;
+    if(from.hand.length===0 || to.hand.length>=MAX_HAND){ logSys('盗み失敗'); return; }
+    const idx = Math.floor(Math.random()*from.hand.length);
+    const card = from.hand.splice(idx,1)[0];
+    to.hand.push(card);
+    logSys(lbl(attacker)+'はカードを盗んだ（内容は内緒）');
+  }
+
+  function endTurnHost(){
+    if(State.turn==='you'){
+      State.turn='op';
+      if(State.op.skip){ logSys('相手は封印でスキップ'); State.op.skip=false; State.turn='you'; }
+      else { drawCard('op'); }
+    }else{
+      State.turn='you';
+      if(State.you.skip){ logSys('あなたは封印でスキップ'); State.you.skip=false; State.turn='op'; }
+      else { drawCard('you'); }
+    }
+    broadcastState();
+    render();
+    checkEnd();
+  }
+  function checkEnd(){
+    if(State.you.hp<=0 || State.op.hp<=0){
+      const res = State.you.hp<=0 && State.op.hp<=0 ? '引き分け' : (State.you.hp>0?'あなたの勝ち！':'相手の勝ち…');
+      logSys('=== 結果: '+res+' ===');
+      send({t:'end', msg:res});
+      enable(id('btnEndTurn'), false);
+    }
+  }
+
+  function render(){
+    id('hpYouNum').textContent = State.you.hp;
+    id('hpOpNum').textContent  = State.op.hp;
+    id('hpYou').style.width = (State.you.hp/MAX_HP*100)+'%';
+    id('hpOp').style.width  = (State.op.hp/MAX_HP*100)+'%';
+    id('buffYou').textContent = (State.you.buff.reflect?'反射/':'') + (State.you.buff.shield?('防壁'+State.you.buff.shield):'なし');
+    id('buffOp').textContent  = (State.op.buff.reflect?'反射/':'') + (State.op.buff.shield?('防壁'+State.op.buff.shield):'なし');
+    id('handYouNum').textContent = State.you.hand.length;
+    id('handOpNum').textContent  = State.op.hand.length;
+
+    const myTurn = isHost ? (State.turn==='you') : (State.turn==='op');
+    id('turnText').textContent = myTurn? 'あなたのターン' : '相手のターン';
+
+    const handYou = id('handYou'); handYou.innerHTML='';
+    State.you.hand.forEach((cid, i)=>{
+      const c = cardInfo(cid);
+      const el = document.createElement('div');
+      el.className='cardui you';
+      el.innerHTML = `<h3>${c.name}<span class="ctype">（${c.type}）</span></h3>
+        <div class="cnum">${c.val?c.val:''}</div>
+        <div class="cdesc">${c.desc}</div>
+        <div class="row" style="margin-top:8px"><button class="btn" ${(!myTurn||!isHost)?'disabled':''}>使う</button></div>`;
+      el.querySelector('button').onclick = ()=>{ if(!(myTurn&&isHost)) return; playCardHost('you', 'op', i); };
+      handYou.appendChild(el);
+    });
+
+    const handOp = id('handOp'); handOp.innerHTML='';
+    for(let i=0;i<State.op.hand.length;i++){
+      const el = document.createElement('div');
+      el.className='cardui op';
+      el.innerHTML = `<h3>？？？</h3><div class="cdesc">相手の手札</div>`;
+      handOp.appendChild(el);
+    }
+
+    enable(id('btnEndTurn'), isHost && myTurn);
+  }
+
+  function playCardHost(attSide, defSide, handIndex){
+    if(!isHost) return;
+    const hand = (attSide==='you')?State.you.hand:State.op.hand;
+    const cid = hand[handIndex]; if(!cid) return;
+    hand.splice(handIndex,1);
+    const wasHPyou = State.you.hp, wasHPop=State.op.hp;
+    applyCard(attSide, defSide, cid);
+    const delta = {you:State.you.hp-wasHPyou, op:State.op.hp-wasHPop};
+    logSys(`[${lbl(attSide)}] ${cid} 使用（差分 you:${delta.you}, op:${delta.op}）`);
+    send({t:'action', a:{attSide,defSide,cid}});
+    render();
+  }
+
+  id('btnEndTurn').onclick = ()=>{ if(!isHost) return; endTurnHost(); };
+  id('btnReset').onclick = ()=>{ location.reload() };
+
+  function handleMessage(msg){
+    if(msg.t==='chat'){ logChat('相手: '+msg.m); return }
+    if(msg.t==='seed' && !isHost){ State.deckSeed = msg.seed; logSys('シード受領: '+msg.seed); return }
+    if(msg.t==='state' && !isHost){ applyStateFromHost(msg.s); render(); return }
+    if(msg.t==='action' && !isHost){ applyActionFromHost(msg.a); render(); return }
+    if(msg.t==='end'){ logSys('=== 結果: '+msg.msg+' ==='); return }
+    if(msg.t==='playReq' && isHost){
+      const {handIndex} = msg;
+      const myTurn = (State.turn==='op');
+      if(!myTurn) return;
+      const hand = State.op.hand;
+      const cid = hand[handIndex]; if(!cid) return;
+      hand.splice(handIndex,1);
+      const wasHPyou = State.you.hp, wasHPop=State.op.hp;
+      applyCard('op','you',cid);
+      const delta = {you:State.you.hp-wasHPyou, op:State.op.hp-wasHPop};
+      logSys(`[相手] ${cid} 使用（差分 you:${delta.you}, op:${delta.op}）`);
+      broadcastState();
+      send({t:'action', a:{attSide:'op',defSide:'you',cid}});
+      render();
+      checkEnd();
+    }
+    if(msg.t==='endTurnReq' && isHost){
+      const myTurn = (State.turn==='op');
+      if(!myTurn) return;
+      endTurnHost();
+    }
+  }
+
+  function applyStateFromHost(s){
+    State.started = s.started;
+    State.turn = (s.turn==='you') ? 'op' : 'you';
+    State.you = s.op;
+    State.op  = { ...s.you, hand: new Array(s.youHandCount).fill('???') };
+  }
+  function applyActionFromHost(a){ logSys(`[同期] ${a.attSide==='you'?'ホスト':'ゲスト'}が${a.cid}を使用`); }
+
+  // クライアントの操作要求（スマホのタップ対応）
+  document.addEventListener('click',(e)=>{
+    const btn = e.target.closest('.cardui.you .btn');
+    if(!btn) return;
+    if(isHost) return;
+    const myTurn = (State.turn==='you');
+    if(!myTurn) return;
+    const idx = Array.from(id('handYou').children).indexOf(btn.closest('.cardui'));
+    if(idx>=0) send({t:'playReq', handIndex: idx});
+  });
+  document.addEventListener('click',(e)=>{
+    if(e.target!==id('btnEndTurn')) return;
+    if(isHost) return;
+    const myTurn = (State.turn==='you');
+    if(myTurn) send({t:'endTurnReq'});
+  });
+})();
+</script>
+</body>
+</html>
